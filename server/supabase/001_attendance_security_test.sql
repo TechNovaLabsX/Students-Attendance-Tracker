@@ -5,7 +5,7 @@ create schema attendance_rls_check;
 grant usage on schema attendance_rls_check to anon, authenticated;
 create function attendance_rls_check.expect(ok boolean,label text) returns void language plpgsql security invoker as $$
 begin if ok is distinct from true then raise exception 'assertion failed: %', label; end if; end;
-$;
+$$;
 create function attendance_rls_check.reject(q text,expected text) returns void language plpgsql security invoker as $$
 begin
   execute q;
@@ -13,7 +13,7 @@ begin
 exception when others then
   if sqlstate<>expected then raise; end if;
 end;
-$;
+$$;
 revoke all on function attendance_rls_check.expect(boolean,text), attendance_rls_check.reject(text,text) from public;
 grant execute on function attendance_rls_check.expect(boolean,text), attendance_rls_check.reject(text,text) to anon, authenticated;
 insert into auth.users(id,email,aud,role) values
