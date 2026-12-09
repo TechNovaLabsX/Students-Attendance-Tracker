@@ -2,13 +2,14 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const key='technovalabsx.attendance.v1';
+const sampleView=typeof location!=='undefined'&&new URLSearchParams(location.search).get('sample')==='1';
 // Mirrors examples/sample-attendance.json; kept local so the preview makes no dataset requests.
 const {version:sampleVersion,...seed}={"version":1,"students":[{"id":"s1","name":"Sample Student 01"},{"id":"s2","name":"Sample Student 02"},{"id":"s3","name":"Sample Student 03"}],"days":{"2026-01-12":{"s1":"present","s2":"absent","s3":"present"},"2026-01-13":{"s1":"present","s2":"present","s3":"absent"},"2026-01-14":{"s1":"present","s2":"present"},"2026-01-15":{"s1":"absent","s2":"absent","s3":"present"}},"campus":{"name":"Fictional Example College","centre":"Demo Campus","departments":[{"id":"dcomputing","name":"Computing"},{"id":"dscience","name":"Science"}],"staff":[{"id":"tcomputing","name":"Sample Teacher 01","dep":"dcomputing"},{"id":"tscience","name":"Sample Teacher 02","dep":"dscience"}],"people":{"s1":{"dep":"dcomputing","roll":"DEMO-C01","photo":""},"s2":{"dep":"dcomputing","roll":"DEMO-C02","photo":""},"s3":{"dep":"dscience","roll":"DEMO-S01","photo":""}}}};
 const SAMPLE_REPORT_DATE='2026-01-15';
 const MAX_STUDENTS=500;
 let state=seed;
-try{const raw=localStorage.getItem(key);if(raw){const data=JSON.parse(raw);state=backupCheck({students:data?.students,days:data?.days,campus:data?.campus,version:1})}}catch{el('feedback').textContent='Existing local records could not be read. Showing the fictional sample roster and results.'}
-function persist(next){try{localStorage.setItem(key,JSON.stringify(next));state=next;return true}catch{el('feedback').textContent='Could not save in this browser. No changes were saved.';return false}}
+try{const raw=sampleView?null:localStorage.getItem(key);if(raw){const data=JSON.parse(raw);state=backupCheck({students:data?.students,days:data?.days,campus:data?.campus,version:1})}}catch{el('feedback').textContent='Existing local records could not be read. Showing the fictional sample roster and results.'}
+function persist(next){if(sampleView){el('feedback').textContent='Sample preview is read-only. Open the editable demo to save changes.';return false}try{localStorage.setItem(key,JSON.stringify(next));state=next;return true}catch{el('feedback').textContent='Could not save in this browser. No changes were saved.';return false}}
 function dateKey(d){return [String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function validDate(d){return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d>='1900-01-01'&&d<='2099-12-31'&&dateKey(new Date(d+'T12:00'))===d}
 function interval(value,period){const [y,m,d]=value.split('-').map(Number);const a=new Date(y,m-1,d,12);const b=new Date(a);if(period==='week'){a.setDate(a.getDate()-(a.getDay()+6)%7);b.setTime(a.getTime());b.setDate(b.getDate()+6)}else if(period==='month'){a.setDate(1);b.setMonth(m,0)}else if(period==='year'){a.setMonth(0,1);b.setMonth(11,31)}return [dateKey(a),dateKey(b)]}
@@ -41,7 +42,7 @@ el('studentTab').addEventListener('click',insights);
 el('csvOut').onclick=()=>{const rows=markedRows();if(rows.length)download('attendance-'+el('reportDate').value+'.csv','Date,Status\n'+rows.map(row=>row.join(',')).join('\n')+'\n','text/csv;charset=utf-8')};
 for(const [id,value] of [['allP','present'],['clearP','']])el(id).onclick=()=>{if(!validDate(el('markDate').value)){el('feedback').textContent='Choose a date first.';return}el('roster').querySelectorAll('select').forEach(s=>s.value=value);el('feedback').textContent='Draft changed. Save attendance to apply.'};
 el('backupOut').onclick=()=>download('attendance-demo-backup.json',JSON.stringify({version:sampleVersion,...state},null,2),'application/json');
-el('backupRestore').onclick=async()=>{const f=el('backupIn').files?.[0];if(!f||f.size>1000000){el('feedback').textContent='Choose a JSON backup under 1 MB.';return}try{const next=backupCheck(JSON.parse(await f.text()));if(!window.confirm('Replace the demo records on this browser?'))return;if(persist(next)){el('backupIn').value='';drawRoster();drawStudents();drawReport();insights();drawCampus();el('feedback').textContent='Demo backup restored.'}}catch{el('feedback').textContent='Invalid Attendance Tracker backup.'}};
+el('backupRestore').onclick=async()=>{if(sampleView){el('feedback').textContent='Sample preview is read-only. Open the editable demo to restore a backup.';return}const f=el('backupIn').files?.[0];if(!f||f.size>1000000){el('feedback').textContent='Choose a JSON backup under 1 MB.';return}try{const next=backupCheck(JSON.parse(await f.text()));if(!window.confirm('Replace the demo records on this browser?'))return;if(persist(next)){el('backupIn').value='';drawRoster();drawStudents();drawReport();insights();drawCampus();el('feedback').textContent='Demo backup restored.'}}catch{el('feedback').textContent='Invalid Attendance Tracker backup.'}};
 
 function initialCampus(){return {name:'Demo College',centre:'',departments:[],staff:[],people:{}}}
 function cleanCampus(input,ids){if(input===undefined)return initialCampus();
@@ -56,7 +57,7 @@ function validRoll(value){return typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-
 function newId(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function campusModel(){return state.campus||initialCampus()}
 function campusNotice(text){el('campusStatus').textContent=text}
-function saveCampus(next,message){if(persist(next)){drawCampus();drawRoster();drawStudents();drawReport();campusNotice(message);return true}campusNotice('The browser could not save these changes.');return false}
+function saveCampus(next,message){if(persist(next)){drawCampus();drawRoster();drawStudents();drawReport();campusNotice(message);return true}campusNotice(sampleView?'Sample preview is read-only. Open the editable demo to save changes.':'The browser could not save these changes.');return false}
 function safeChoices(select,items,placeholder){const value=select.value;select.replaceChildren();if(!items.length){select.add(new Option(placeholder,''));return}for(const item of items)select.add(new Option(item.name,item.id));if(items.some(x=>x.id===value))select.value=value}
 function dataCell(row,value,header=false){const node=document.createElement(header?'th':'td');if(header)node.scope='row';node.textContent=value;row.append(node);return node}
 function departmentStudents(dep,campus=campusModel()){return state.students.filter(s=>campus.people[s.id]?.dep===dep)}
@@ -86,4 +87,5 @@ const id=newId('s');let photo='';const file=el('enrollPhoto').files?.[0];if(file
 function mergeDepartmentMarks(day,students,values){const next={...day};for(const {id} of students){const value=values.get(id);if(value==='present'||value==='absent')next[id]=value;else delete next[id]}return next}
 el('deptAttendance').addEventListener('submit',e=>{e.preventDefault();const c=campusModel(),dep=el('staffDepartment').value,teacher=el('staffIdentity').value,date=el('departmentDate').value;if(!validDate(date)||!c.staff.some(t=>t.id===teacher&&t.dep===dep)){campusNotice('Choose a valid date and teacher.');return}const studentList=departmentStudents(dep,c),days={...state.days};const day=mergeDepartmentMarks(days[date],studentList,new FormData(e.currentTarget));if(Object.keys(day).length)days[date]=day;else delete days[date];saveCampus({...state,days},'Department attendance saved for '+date+'.')});
 el('hodDepartment').addEventListener('change',drawCampus);el('staffDepartment').addEventListener('change',drawCampus);el('staffIdentity').addEventListener('change',drawDepartmentRoster);el('departmentDate').addEventListener('change',drawDepartmentRoster);
-el('departmentDate').value=dateKey(new Date());drawCampus();
+el('departmentDate').value=sampleView?SAMPLE_REPORT_DATE:dateKey(new Date());drawCampus();
+if(sampleView){el('sampleNotice').hidden=false;show(true);insights()}

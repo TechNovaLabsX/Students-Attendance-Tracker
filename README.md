@@ -77,7 +77,7 @@ For the Python command, open `http://localhost:8000`. Python serves the files on
 
 ## Fictional dataset and expected output
 
-The preview starts with fictional records only when there are no stored records. It never replaces a valid saved roster. The [synthetic JSON dataset](examples/sample-attendance.json) can also be restored manually using **Classroom shortcuts and backup**. Restore asks before replacing local records.
+Open the [read-only sample report](https://technovalabsx.github.io/Students-Attendance-Tracker/?sample=1) to show the fictional dataset without reading or replacing your own browser records. The regular preview starts with fictional records only when there are no stored records. It never replaces a valid saved roster. The [synthetic JSON dataset](examples/sample-attendance.json) can also be restored manually using **Classroom shortcuts and backup**. Restore asks before replacing local records.
 
 - Select **Sample Student 01** in **Student view**, choose **Monthly**, and use **2026-01-15**. Expected: **3 present · 1 absent · 75% attendance**, with absence date **2026-01-15**.
 - Under **College workspace → Teacher**, choose **Computing** and **Sample Teacher 01**. For **2026-01-15**, the Computing roster has one Present and one Absent mark; the Science roster remains separate.

@@ -9,7 +9,7 @@ const source = process.env.ATTENDANCE_TEST_SOURCE || readFileSync(join(__dirname
 const sample = JSON.parse(process.env.ATTENDANCE_TEST_FIXTURE || readFileSync(join(__dirname, '..', 'examples/sample-attendance.json'), 'utf8'));
 const same = (value) => JSON.parse(JSON.stringify(value));
 
-function boot(saved) {
+function boot(saved, search = '') {
   const nodes = new Map();
   const writes = [];
   class Node {
@@ -48,6 +48,7 @@ function boot(saved) {
   const store = new Map();
   if (saved) store.set('technovalabsx.attendance.v1', JSON.stringify(saved));
   const ctx = vm.createContext({
+    location:{search}, URLSearchParams,
     document: { getElementById: get, createElement: tag => new Node(tag) },
     localStorage: { getItem: key => store.get(key), setItem: (key,value) => {writes.push({key,value});store.set(key,value);} },
     Option: class { constructor(label,value) { this.label=label;this.value=value;} },
@@ -103,4 +104,12 @@ test('quick add respects the same roster cap as backup and enrollment', () => {
   get('add').trigger('submit');
   assert.equal(writes.length,0);
   assert.match(get('feedback').textContent,/supports up to 500/);
+});
+
+test('read-only sample URL does not read or overwrite an existing local roster', () => {
+  const { get, writes, evaluate } = boot({students:[{id:'s9',name:'Fictional Saved'}],days:{}},'?sample=1');
+  assert.equal(get('sampleNotice').hidden, false);
+  assert.equal(get('result').textContent, '3 present · 1 absent · 75% attendance');
+  assert.equal(evaluate('persist({...state,days:{}})'), false);
+  assert.equal(writes.length, 0);
 });
