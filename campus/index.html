@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://yfgnjuddlrmqpddjgztp.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="color-scheme" content="light">
+<title>Campus Attendance</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><div class="shell bar">
+<a class="brand" href="./" aria-label="Campus Attendance home"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m3 12 13-7 13 7-13 7zM8 16v7c4 5 12 5 16 0v-7M29 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Campus Attendance</span></a>
+<button id="signout" class="quiet" type="button" hidden>Sign out</button></div></header>
+<main id="main" class="shell" tabindex="-1">
+<div id="configuration" class="control-note" role="status" hidden></div>
+<section id="login" class="login-grid" aria-labelledby="loginTitle">
+<div class="splash"><span class="eyebrow">Campus workspace</span><h1 id="loginTitle">Attendance, in one place.</h1><p>Find your campus and view the attendance records your institution has shared with you.</p>
+<svg class="splash-graphic" viewBox="0 0 360 175" fill="none" aria-hidden="true"><circle cx="283" cy="73" r="66" fill="#ffffff" opacity=".08"/><circle cx="282" cy="73" r="46" stroke="#ffffff" opacity=".18"/><path d="M40 140h271M69 134v-53l59-35 58 35v53M58 90l70-42 70 42M95 133v-31h23v31m20 0v-31h23v31m33 0v-31h79v31M262 75v48m-23-24h46" stroke="#bcece5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="m250 55 12 11 22-24" stroke="#f5ce8c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="subtle">For institution-issued accounts. No public registration.</p></div>
+<div class="card login-card"><h2>Sign in</h2><p class="muted">Use the credentials provided by your institution. Your password is sent only to the configured campus authentication service.</p>
+<form id="loginForm"><label for="email">Institution account email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" required>
+<label for="password">Password</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required>
+<button id="signin" type="submit" disabled>Sign in</button></form><p id="signinStatus" class="message" role="status"></p>
+<noscript><p>JavaScript is required to sign in.</p></noscript></div>
+</section>
+<section id="dashboard" aria-labelledby="dashboardTitle" hidden>
+<div class="dashboard-heading"><div><p class="eyebrow">Institution records</p><h1 id="dashboardTitle" tabindex="-1">Attendance dashboard</h1><p id="scope" class="muted"></p></div><button id="reload" type="button" class="quiet">Refresh campus access</button></div>
+<p id="workspaceStatus" class="message" role="status"></p>
+<section id="controls" class="card" aria-label="Attendance filters" hidden>
+<form id="recordForm" class="filters"><div><label for="campus">Campus</label><select id="campus" required></select></div><div><label for="department">Department</label><select id="department" required></select></div>
+<div><label for="date">Date</label><input id="date" type="date" required></div><button id="loadRecords" type="submit">View attendance</button></form></section>
+<section id="management" class="card" aria-labelledby="manageHeading" hidden>
+<h2 id="manageHeading">Department management</h2>
+<p class="muted">These actions apply only to the selected campus and department. Account assignments require an existing active campus user ID supplied by your institution. They do not create accounts or send invitations.</p>
+<form id="manageForm" class="manageGrid">
+<div><label for="manageAction">Action</label><select id="manageAction" required></select></div>
+<div id="manageTargetField" hidden><label for="manageTarget">Existing campus user ID</label><input id="manageTarget" type="text" maxlength="36" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+<div id="manageNameField" hidden><label for="manageName" id="manageNameLabel">Name</label><input id="manageName" type="text" maxlength="120"></div>
+<div id="manageRollField" hidden><label for="manageRoll">Roll number</label><input id="manageRoll" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
+<p id="manageDay" class="muted" hidden></p>
+<button type="submit" id="submitManage" disabled>Apply selected action</button>
+</form>
+<p id="manageStatus" class="message" role="status"></p>
+</section>
+<div id="recordArea" hidden><div class="stat-grid" aria-label="Daily attendance counts">
+<div class="card stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Present</span><strong id="present">0</strong></div>
+<div class="card stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Absent</span><strong id="absent">0</strong></div>
+<div class="card stat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span>Students shown</span><strong id="total">0</strong></div>
+<div class="card stat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9 12h6"/></svg><span>Not marked</span><strong id="unmarked">0</strong></div></div>
+<section class="card roster" aria-labelledby="rosterTitle"><div class="roster-header"><div><h2 id="rosterTitle">Daily records</h2><p id="rosterDetail" class="muted"></p></div>
+<label id="searchWrap" for="search">Find in this roster<input id="search" type="search" maxlength="80" placeholder="Name or roll number"></label></div>
+<p id="markStatus" class="message" role="status"></p><div class="table-wrap" tabindex="0" aria-label="Attendance table, scroll horizontally if needed"><table><caption id="caption" class="sr-only">Attendance records</caption><thead><tr><th scope="col">Student</th><th scope="col">Roll number</th><th scope="col">Attendance</th><th id="actionColumn" scope="col" hidden>Update</th></tr></thead><tbody id="rosterBody"></tbody></table></div><p id="emptyRoster" class="muted" hidden></p></section></div>
+</section>
+</main>
+<footer class="shell foot">Sign out when using a shared device. Reloading this page ends your local session.</footer>
+</body></html>

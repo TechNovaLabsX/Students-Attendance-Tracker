@@ -4,6 +4,8 @@ Browser-based college attendance demo with department rosters, roll-number track
 
 [Open the GitHub Pages preview](https://technovalabsx.github.io/Students-Attendance-Tracker/)
 
+[Open Campus Attendance sign-in](https://technovalabsx.github.io/Students-Attendance-Tracker/campus/). This separate, authenticated portal requires an account and access granted by the campus administrator. The interactive preview above is local-only and uses fictional data in sample mode. Do not enter actual student records in the public demo.
+
 ## Modules and functionality
 
 - **College workspace:** Principal, HOD, and Teacher demo views; college and centre names, departments, staff, roll numbers, optional sample profile photos.
