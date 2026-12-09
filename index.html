@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Students Attendance Tracker</title>
+<style>
+:root{font:16px system-ui;color:#16233a;background:#eef3f9}*{box-sizing:border-box}body{margin:0}main{max-width:60rem;margin:auto;padding:2rem 1rem}header{margin-bottom:1.5rem}h1,h2{margin:.35em 0}p{line-height:1.5}.tag{color:#234c9a;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:.77rem}.card{background:#fff;border-radius:1rem;padding:1.2rem;margin:1rem 0;box-shadow:0 5px 24px #13264210}.row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}label{display:grid;gap:.35rem;font-weight:600}input,select,button{font:inherit;min-height:2.7rem;padding:.45rem .65rem;border:1px solid #8795aa;border-radius:.55rem;background:#fff;color:inherit}button{background:#204a99;color:white;border-color:#204a99;cursor:pointer}button.secondary{background:white;color:#204a99}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9a4f00;outline-offset:2px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #dce4ee}progress{width:100%;accent-color:#204a99}summary{cursor:pointer}small{color:#42536d}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<header><span class="tag">Classroom tools</span><h1>Students Attendance Tracker</h1><p>Mark attendance or review a student's record. This is a local demo: data stays in this browser and is not shared across devices. Use sample names only.</p></header>
+<nav class="row" aria-label="View"><button id="teacherTab" aria-pressed="true">Teacher view</button><button id="studentTab" class="secondary" aria-pressed="false">Student view</button></nav>
+<p id="feedback" role="status"></p>
+<section class="card" id="teacher"><h2>Mark attendance</h2>
+<form id="add" class="row"><label>Student name<input id="name" maxlength="60" required placeholder="Example: Student 04"></label><button>Add student</button></form>
+<div class="row"><label>Date<input type="date" id="markDate" required></label></div>
+<form id="markForm"><table><thead><tr><th scope="col">Student</th><th scope="col">Status</th></tr></thead><tbody id="roster"></tbody></table><p><button>Save attendance</button></p></form>
+</section>
+<section class="card" id="student" hidden><h2>Attendance summary</h2>
+<div class="row"><label>Student<select id="studentId"></select></label><label>Period<select id="period"><option value="day">Daily</option><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Yearly</option></select></label><label>Reference date<input type="date" id="reportDate" required></label></div>
+<p id="range"></p><p id="result" aria-live="polite"></p><progress id="chart" max="100" value="0" aria-label="Attendance percentage" hidden></progress>
+<p><small>Percentages count marked dates only. Unmarked dates are not counted as absences.</small></p>
+<h3>Absence dates</h3><ul id="absences"></ul></section>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const key='technovalabsx.attendance.v1';
+const seed={students:[{id:'s1',name:'Student 01'},{id:'s2',name:'Student 02'},{id:'s3',name:'Student 03'}],days:{}};
+let state=seed;
+try{const raw=localStorage.getItem(key);if(raw){const data=JSON.parse(raw);if(Array.isArray(data.students)&&data.days&&typeof data.days==='object')state=data}}catch{}
+function persist(next){try{localStorage.setItem(key,JSON.stringify(next));state=next;return true}catch{el('feedback').textContent='Could not save in this browser. No changes were saved.';return false}}
+function dateKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function interval(value,period){const [y,m,d]=value.split('-').map(Number);const a=new Date(y,m-1,d,12);const b=new Date(a);if(period==='week'){a.setDate(a.getDate()-(a.getDay()+6)%7);b.setTime(a.getTime());b.setDate(b.getDate()+6)}else if(period==='month'){a.setDate(1);b.setMonth(m,0)}else if(period==='year'){a.setMonth(0,1);b.setMonth(11,31)}return [dateKey(a),dateKey(b)]}
+function drawRoster(){const day=state.days[el('markDate').value]||{};el('roster').replaceChildren();for(const s of state.students){const row=document.createElement('tr'),name=document.createElement('th'),cell=document.createElement('td'),select=document.createElement('select');name.scope='row';name.textContent=s.name;select.name=s.id;select.setAttribute('aria-label','Attendance for '+s.name);for(const [v,label] of [['','Not marked'],['present','Present'],['absent','Absent']])select.add(new Option(label,v));select.value=day[s.id]||'';cell.append(select);row.append(name,cell);el('roster').append(row)}}
+function drawStudents(){const select=el('studentId'),id=select.value;select.replaceChildren();for(const s of state.students)select.add(new Option(s.name,s.id));if(state.students.some(s=>s.id===id))select.value=id}
+function drawReport(){const id=el('studentId').value,date=el('reportDate').value;const list=el('absences'),chart=el('chart');list.replaceChildren();if(!date||!id){el('range').textContent='';el('result').textContent='Select a student and date.';chart.hidden=true;return}const [start,end]=interval(date,el('period').value);const entries=Object.entries(state.days).filter(([d,v])=>d>=start&&d<=end&&['present','absent'].includes(v[id])).sort(([a],[b])=>a.localeCompare(b));const missed=entries.filter(([,v])=>v[id]==='absent');const present=entries.length-missed.length;const pct=entries.length?Math.round(1000*present/entries.length)/10:0;el('range').textContent=start===end?start:start+' to '+end;el('result').textContent=entries.length?present+' present · '+missed.length+' absent · '+pct+'% attendance':'No recorded attendance in this period.';chart.hidden=!entries.length;chart.value=pct;for(const [d] of missed){const item=document.createElement('li');item.textContent=d;list.append(item)}if(!missed.length){const item=document.createElement('li');item.textContent='No absences recorded.';list.append(item)}}
+el('markDate').value=el('reportDate').value=dateKey(new Date());
+drawRoster();drawStudents();
+el('markDate').addEventListener('change',drawRoster);
+for(const id of ['studentId','period','reportDate'])el(id).addEventListener('change',drawReport);
+el('add').addEventListener('submit',e=>{e.preventDefault();const name=el('name').value.trim();if(!name)return;if(state.students.some(s=>s.name.toLowerCase()===name.toLowerCase())){el('feedback').textContent='That student name is already on the roster.';return}const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(persist({...state,students:[...state.students,{id,name}]})){el('add').reset();drawRoster();drawStudents();el('feedback').textContent='Student added.'}});
+el('markForm').addEventListener('submit',e=>{e.preventDefault();const date=el('markDate').value;if(!date){el('feedback').textContent='Choose an attendance date.';return}const entries=Object.fromEntries([...new FormData(e.currentTarget)].filter(([,v])=>v));const days={...state.days};if(Object.keys(entries).length)days[date]=entries;else delete days[date];if(persist({...state,days})){el('feedback').textContent='Attendance saved for '+date+'.';drawReport()}});
+function show(student){el('student').hidden=!student;el('teacher').hidden=student;for(const [id,active] of [['teacherTab',!student],['studentTab',student]]){el(id).setAttribute('aria-pressed',String(active));el(id).classList.toggle('secondary',!active)}el('feedback').textContent='';if(student)drawReport()}
+el('teacherTab').onclick=()=>show(false);el('studentTab').onclick=()=>show(true);
+</script></body></html>
