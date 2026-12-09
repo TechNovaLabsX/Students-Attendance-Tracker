@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body><main>
-<header><span class="tag">Classroom tools</span><h1>Students Attendance Tracker</h1><p>Mark attendance or review a student's record. This is a local demo: data stays in this browser and is not shared across devices. Use sample names only.</p></header>
+<header><span class="tag">Classroom tools</span><h1>Students Attendance Tracker</h1><p>Mark attendance or review a student's record. This is a local demo: data stays in this browser and is not shared across devices. Use fictional data only. In a fresh browser, Student view opens on a sample month.</p></header>
 <nav class="row" aria-label="View"><button id="teacherTab" aria-pressed="true">Teacher view</button><button id="studentTab" class="secondary" aria-pressed="false">Student view</button></nav>
 <p id="feedback" role="status"></p>
 <section class="card" id="teacher"><h2>Mark attendance</h2>
@@ -34,7 +34,7 @@
 <form id="teacherForm" class="row"><label>Teacher display name<input id="teacherName" required maxlength="60" placeholder="Example: Demo Teacher"></label><button>Add teacher to department</button></form><p id="hodCounts"></p><ul id="staffList"></ul></div>
 <div id="teacherPanel" hidden><h3>Department roster and attendance</h3>
 <div class="row"><label>Department<select id="staffDepartment"></select></label><label>Acting as teacher<select id="staffIdentity"></select></label><label>Attendance date<input type="date" id="departmentDate" min="1900-01-01" max="2099-12-31"></label></div>
-<form id="enrollForm" class="row"><label>Student name<input id="enrollName" required maxlength="60"></label><label>Roll number<input id="enrollRoll" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,23}" title="Use letters, digits, periods, underscores or hyphens"></label><label>Sample profile photo <small>(optional; JPG, PNG, WEBP)</small><input type="file" id="enrollPhoto" accept="image/jpeg,image/png,image/webp"></label><button id="addEnrollment">Add student</button></form>
+<form id="enrollForm" class="row"><label>Student name<input id="enrollName" required maxlength="60"></label><label>Roll number<input id="enrollRoll" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,23}" title="Use letters, digits, periods, underscores or hyphens"></label><label>Sample profile photo <small>(optional; JPG, PNG, WEBP)</small><input type="file" id="enrollPhoto" accept="image/jpeg,image/png,image/webp"></label><button id="addEnrollment">Add student</button></form>
 <form id="deptAttendance"><div class="tableScroll"><table><thead><tr><th scope="col">Roll number</th><th scope="col">Student</th><th scope="col">Attendance</th></tr></thead><tbody id="departmentRoster"></tbody></table></div><p><button id="saveDepartment">Save department attendance</button></p></form><p id="departmentStats"></p></div></section>
 </main>
 <script src="script.js"></script></body></html>

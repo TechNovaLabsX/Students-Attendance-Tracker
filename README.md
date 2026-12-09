@@ -75,6 +75,18 @@ For the Python command, open `http://localhost:8000`. Python serves the files on
 2. Switch to Teacher, add a fictional roll number, and save attendance for a date.
 3. Switch to Student view for date ranges, goals, and CSV.
 
+## Fictional dataset and expected output
+
+The preview starts with fictional records only when there are no stored records. It never replaces a valid saved roster. The [synthetic JSON dataset](examples/sample-attendance.json) can also be restored manually using **Classroom shortcuts and backup**. Restore asks before replacing local records.
+
+- Select **Sample Student 01** in **Student view**, choose **Monthly**, and use **2026-01-15**. Expected: **3 present · 1 absent · 75% attendance**, with absence date **2026-01-15**.
+- Under **College workspace → Teacher**, choose **Computing** and **Sample Teacher 01**. For **2026-01-15**, the Computing roster has one Present and one Absent mark; the Science roster remains separate.
+- In **Student view**, **Download report CSV** exports the selected student's dates and statuses only.
+
+Run the preview regression suite with Node.js 20 or newer: `node --test tests/preview.test.js`.
+
 ## Scope and data notes
 
 The public main version has no real authentication, data sync, or access enforcement. Use fictional student details only. A separate authenticated Supabase staging branch is not the public demo.
+
+Developed by Mr E HEMANATHAN

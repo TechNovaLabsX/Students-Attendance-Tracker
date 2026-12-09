@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "students": [
+    {
+      "id": "s1",
+      "name": "Sample Student 01"
+    },
+    {
+      "id": "s2",
+      "name": "Sample Student 02"
+    },
+    {
+      "id": "s3",
+      "name": "Sample Student 03"
+    }
+  ],
+  "days": {
+    "2026-01-12": {
+      "s1": "present",
+      "s2": "absent",
+      "s3": "present"
+    },
+    "2026-01-13": {
+      "s1": "present",
+      "s2": "present",
+      "s3": "absent"
+    },
+    "2026-01-14": {
+      "s1": "present",
+      "s2": "present"
+    },
+    "2026-01-15": {
+      "s1": "absent",
+      "s2": "absent",
+      "s3": "present"
+    }
+  },
+  "campus": {
+    "name": "Fictional Example College",
+    "centre": "Demo Campus",
+    "departments": [
+      {
+        "id": "dcomputing",
+        "name": "Computing"
+      },
+      {
+        "id": "dscience",
+        "name": "Science"
+      }
+    ],
+    "staff": [
+      {
+        "id": "tcomputing",
+        "name": "Sample Teacher 01",
+        "dep": "dcomputing"
+      },
+      {
+        "id": "tscience",
+        "name": "Sample Teacher 02",
+        "dep": "dscience"
+      }
+    ],
+    "people": {
+      "s1": {
+        "dep": "dcomputing",
+        "roll": "DEMO-C01",
+        "photo": ""
+      },
+      "s2": {
+        "dep": "dcomputing",
+        "roll": "DEMO-C02",
+        "photo": ""
+      },
+      "s3": {
+        "dep": "dscience",
+        "roll": "DEMO-S01",
+        "photo": ""
+      }
+    }
+  }
+}
