@@ -6,7 +6,7 @@
 <title>Students Attendance Tracker</title>
 <style>
 :root{font:16px system-ui;color:#16233a;background:#eef3f9}*{box-sizing:border-box}body{margin:0}main{max-width:60rem;margin:auto;padding:2rem 1rem}header{margin-bottom:1.5rem}h1,h2{margin:.35em 0}p{line-height:1.5}.tag{color:#234c9a;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:.77rem}.card{background:#fff;border-radius:1rem;padding:1.2rem;margin:1rem 0;box-shadow:0 5px 24px #13264210}.row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}label{display:grid;gap:.35rem;font-weight:600}input,select,button{font:inherit;min-height:2.7rem;padding:.45rem .65rem;border:1px solid #8795aa;border-radius:.55rem;background:#fff;color:inherit}button{background:#204a99;color:white;border-color:#204a99;cursor:pointer}button.secondary{background:white;color:#204a99}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9a4f00;outline-offset:2px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #dce4ee}progress{width:100%;accent-color:#204a99}summary{cursor:pointer}small{color:#42536d}[hidden]{display:none!important}
-</style>
+.extra{margin-top:1rem;padding:.8rem;background:#edf4ff;border-radius:.7rem}.extra summary{font-weight:700}.extra input{max-width:100%}.card{animation:reveal .24s ease-out}@keyframes reveal{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.card{animation:none}}</style>
 </head>
 <body><main>
 <header><span class="tag">Classroom tools</span><h1>Students Attendance Tracker</h1><p>Mark attendance or review a student's record. This is a local demo: data stays in this browser and is not shared across devices. Use sample names only.</p></header>
@@ -16,12 +16,12 @@
 <form id="add" class="row"><label>Student name<input id="name" maxlength="60" required placeholder="Example: Student 04"></label><button>Add student</button></form>
 <div class="row"><label>Date<input type="date" id="markDate" required></label></div>
 <form id="markForm"><table><thead><tr><th scope="col">Student</th><th scope="col">Status</th></tr></thead><tbody id="roster"></tbody></table><p><button>Save attendance</button></p></form>
-</section>
+<details class="extra"><summary>Classroom shortcuts and backup</summary><p class="row"><button type="button" id="allP">Mark all present</button><button type="button" class="secondary" id="clearP">Clear draft marks</button></p><p>Save attendance to apply draft changes.</p><div class="row"><button type="button" class="secondary" id="backupOut">Download backup</button><label>Choose backup<input type="file" id="backupIn" accept=".json,application/json"></label><button type="button" class="secondary" id="backupRestore">Restore backup</button></div><p><small>Restore replaces local demo records. Download a backup first.</small></p></details></section>
 <section class="card" id="student" hidden><h2>Attendance summary</h2>
 <div class="row"><label>Student<select id="studentId"></select></label><label>Period<select id="period"><option value="day">Daily</option><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Yearly</option></select></label><label>Reference date<input type="date" id="reportDate" required></label></div>
 <p id="range"></p><p id="result" aria-live="polite"></p><progress id="chart" max="100" value="0" aria-label="Attendance percentage" hidden></progress>
 <p><small>Percentages count marked dates only. Unmarked dates are not counted as absences.</small></p>
-<h3>Absence dates</h3><ul id="absences"></ul></section>
+<h3>Absence dates</h3><ul id="absences"></ul><div class="extra"><h3>Attendance goals</h3><div class="row"><label>Target attendance (%)<input id="goal" type="number" min="1" max="99" value="75"></label><button type="button" class="secondary" id="csvOut">Download report CSV</button></div><p id="goalStatus" aria-live="polite"></p><p id="streakStatus"></p></div></section>
 </main>
 <script>
 'use strict';
@@ -44,4 +44,22 @@ el('add').addEventListener('submit',e=>{e.preventDefault();const name=el('name')
 el('markForm').addEventListener('submit',e=>{e.preventDefault();const date=el('markDate').value;if(!date){el('feedback').textContent='Choose an attendance date.';return}const entries=Object.fromEntries([...new FormData(e.currentTarget)].filter(([,v])=>v));const days={...state.days};if(Object.keys(entries).length)days[date]=entries;else delete days[date];if(persist({...state,days})){el('feedback').textContent='Attendance saved for '+date+'.';drawReport()}});
 function show(student){el('student').hidden=!student;el('teacher').hidden=student;for(const [id,active] of [['teacherTab',!student],['studentTab',student]]){el(id).setAttribute('aria-pressed',String(active));el(id).classList.toggle('secondary',!active)}el('feedback').textContent='';if(student)drawReport()}
 el('teacherTab').onclick=()=>show(false);el('studentTab').onclick=()=>show(true);
+
+function remaining(p,total,target){return Math.max(0,Math.ceil((total*target-100*p)/(100-target)))}
+function streak(rows){let i=rows.length;while(i>0&&rows[i-1][1]==='absent')i--;return rows.length-i}
+function markedRows(){const id=el('studentId').value,date=el('reportDate').value;if(!id||!date)return [];const [lo,hi]=interval(date,el('period').value);return Object.entries(state.days).filter(([d,v])=>d>=lo&&d<=hi&&['present','absent'].includes(v[id])).map(([d,v])=>[d,v[id]]).sort(([a],[b])=>a.localeCompare(b))}
+function insights(){const rows=markedRows(),target=Number(el('goal').value),p=rows.filter(([,v])=>v==='present').length;const n=remaining(p,rows.length,target);
+el('goalStatus').textContent=!Number.isInteger(target)||target<1||target>99?'Enter a whole number from 1 to 99.':!rows.length?'Mark a class first.':n?'Attend the next '+n+' '+(n===1?'class':'classes')+' to reach '+target+'%, assuming no more absences.':'This period already meets '+target+'%.';
+el('streakStatus').textContent='Consecutive absences at the end of this period: '+streak(rows)+' marked classes.';el('csvOut').disabled=!rows.length}
+function backupCheck(data){if(data?.version!==1||!Array.isArray(data.students)||!data.students.length||data.students.length>500||!data.days||Array.isArray(data.days)||typeof data.days!=='object')throw Error('Invalid backup.');
+const ids=new Set();const students=data.students.map(s=>{if(!/^s[a-z0-9]{1,30}$/.test(s?.id??'')||ids.has(s.id)||typeof s.name!=='string'||!s.name.trim()||s.name.length>60)throw Error('Invalid roster.');ids.add(s.id);return{id:s.id,name:s.name.trim()}});
+const days={};for(const [d,v] of Object.entries(data.days)){if(!/^\d{4}-\d\d-\d\d$/.test(d)||dateKey(new Date(d+'T12:00'))!==d||!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid day.');const values={};for(const [id,s] of Object.entries(v)){if(!ids.has(id)||!['present','absent'].includes(s))throw Error('Invalid attendance.');values[id]=s}days[d]=values}return{students,days}}
+function download(name,content,type){const u=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+el('goal').addEventListener('input',insights);
+for(const id of ['studentId','reportDate','period'])el(id).addEventListener('change',insights);
+el('studentTab').addEventListener('click',insights);
+el('csvOut').onclick=()=>{const rows=markedRows();if(rows.length)download('attendance-'+el('reportDate').value+'.csv','Date,Status\n'+rows.map(row=>row.join(',')).join('\n')+'\n','text/csv;charset=utf-8')};
+for(const [id,value] of [['allP','present'],['clearP','']])el(id).onclick=()=>{if(!el('markDate').value){el('feedback').textContent='Choose a date first.';return}el('roster').querySelectorAll('select').forEach(s=>s.value=value);el('feedback').textContent='Draft changed. Save attendance to apply.'};
+el('backupOut').onclick=()=>download('attendance-demo-backup.json',JSON.stringify({version:1,...state},null,2),'application/json');
+el('backupRestore').onclick=async()=>{const f=el('backupIn').files?.[0];if(!f||f.size>1000000){el('feedback').textContent='Choose a JSON backup under 1 MB.';return}try{const next=backupCheck(JSON.parse(await f.text()));if(!window.confirm('Replace the demo records on this browser?'))return;if(persist(next)){el('backupIn').value='';drawRoster();drawStudents();drawReport();insights();el('feedback').textContent='Demo backup restored.'}}catch{el('feedback').textContent='Invalid Attendance Tracker backup.'}};
 </script></body></html>
