@@ -23,13 +23,92 @@ function roleFor(campus,department,scope){
  scope.departmentMembers.filter(r=>r.campus_id===campus&&r.department_id===department&&r.active===true&&['hod','teacher','student'].includes(r.role)).forEach(r=>roles.add(r.role));
  return roles;
 }
+const managementActions=Object.freeze({
+ 'create-department':'Create department','appoint-hod':'Appoint head of department',
+ 'assign-teacher':'Assign teacher','enroll-student':'Enroll student','open-day':'Open attendance date'
+});
+function allowedManagement(campus,department,scope){
+ if(!UUID.test(campus)||!scope.campuses.some(x=>x.campus_id===campus))return [];
+ const inDepartment=UUID.test(department)&&scope.departments.some(x=>x.campus_id===campus&&x.department_id===department);
+ const roles=roleFor(campus,inDepartment?department:'',scope);
+ const out=[];
+ if(roles.has('principal')){out.push('create-department');if(inDepartment)out.push('appoint-hod')}
+ if(inDepartment&&roles.has('hod'))out.push('assign-teacher','enroll-student');
+ if(inDepartment&&(roles.has('principal')||roles.has('hod')))out.push('open-day');
+ return out;
+}
+function managementPayload({operation,campus,department,target,name,roll,date},allowed){
+ if(!allowed.includes(operation)||!Object.hasOwn(managementActions,operation)||!UUID.test(campus))return null;
+ const body={p_operation:operation,p_campus_id:campus,p_department_id:null,p_target_user_id:null,p_name:null,p_roll_no:null,p_attendance_date:null};
+ const cleanName=typeof name==='string'?name.trim():'';
+ if(operation!=='create-department'){if(!UUID.test(department))return null;body.p_department_id=department}
+ if(operation==='create-department'||operation==='enroll-student'){
+  if(!cleanName||Array.from(cleanName).length>120||/[\u0000-\u001f\u007f-\u009f]/.test(cleanName))return null;
+  body.p_name=cleanName;
+ }
+ if(['appoint-hod','assign-teacher','enroll-student'].includes(operation)){
+  if(typeof target!=='string'||!UUID.test(target.trim()))return null;
+  body.p_target_user_id=target.trim().toLowerCase();
+ }
+ if(operation==='enroll-student'){
+  const cleanRoll=typeof roll==='string'?roll.trim().toUpperCase():'';
+  if(!/^[A-Z0-9][A-Z0-9./-]{0,39}$/.test(cleanRoll))return null;
+  body.p_roll_no=cleanRoll;
+ }
+ if(operation==='open-day'){if(!validDate(date))return null;body.p_attendance_date=date}
+ return body;
+}
+function syncManagementFields(){
+ const chosen=el('manageAction').value;
+ const tech=token&&writes===0&&!el('management').hidden;
+ const target=['appoint-hod','assign-teacher','enroll-student'].includes(chosen);
+ const name=['create-department','enroll-student'].includes(chosen);
+ const roll=chosen==='enroll-student',day=chosen==='open-day';
+ for(const [id,field,on] of [['manageTarget','manageTargetField',target],['manageName','manageNameField',name],['manageRoll','manageRollField',roll]]){
+  el(field).hidden=!on;el(id).disabled=!tech||!on;el(id).required=on;
+ }
+ el('manageNameLabel').textContent=chosen==='enroll-student'?'Student display name':'Department name';
+ el('manageDay').hidden=!day;
+ el('manageDay').textContent=day&&validDate(el('date').value)?'Selected attendance date: '+el('date').value:'Choose a valid date in the attendance filters.';
+ el('manageAction').disabled=!tech;
+ el('submitManage').disabled=!tech||!chosen||(day&&!validDate(el('date').value));
+}
+function syncManagement(){
+ const options=token?allowedManagement(el('campus').value,el('department').value,access):[];
+ el('management').hidden=!options.length;
+ showOptions(el('manageAction'),options.map(id=>({id,name:managementActions[id]})),'id','name','No actions available',el('manageAction').value);
+ syncManagementFields();
+}
+function clearManagement(){for(const id of ['manageTarget','manageName','manageRoll'])el(id).value='';setMessage('manageStatus','')}
+async function submitManagement(event){
+ event.preventDefault();if(!token||writes||el('management').hidden)return;
+ const life=epoch,auth=token,signal=sessionAbort.signal,campus=el('campus').value,department=el('department').value;
+ const allowed=allowedManagement(campus,department,access);
+ const body=managementPayload({operation:el('manageAction').value,campus,department,target:el('manageTarget').value,name:el('manageName').value,roll:el('manageRoll').value,date:el('date').value},allowed);
+ if(!body||body.p_target_user_id===userId){setMessage('manageStatus','Check the selected scope and fields. Use a different existing campus member for assignments.',true);return}
+ writes++;syncActions();
+ setMessage('manageStatus','Applying the selected action…');
+ try{
+  await request('/rest/v1/rpc/attendance_manage_department',{method:'POST',auth,signal,body});
+  if(life!==epoch)return;
+  clearManagement();
+  await loadAccess();
+  if(life!==epoch)return;
+  setMessage('manageStatus','Saved. If the updated view is not shown, refresh campus access.');
+ }catch(error){
+  if(life!==epoch)return;
+  if(error.status===401){expire();return}
+  const message=error.status===409?'A department, account assignment or roll number already exists. No changes were applied.':error.status===403?'This action is not allowed for the chosen campus, department or member.':'Could not confirm this change. Refresh campus access before trying again. '+error.message;
+  setMessage('manageStatus',message,true);
+ }finally{if(life===epoch){writes--;syncActions();if(active)showRoster()}}
+}
 let config=null,token='',userId='',epoch=0,requestVersion=0,expiry=null,sessionAbort=null,writes=0;
 let access={campuses:[],departments:[],campusMembers:[],departmentMembers:[]},active=null;
 const emptyAccess=()=>({campuses:[],departments:[],campusMembers:[],departmentMembers:[]});
 function setMessage(id,value,isError=false){const target=el(id);target.textContent=value;target.classList.toggle('error',isError)}
 function stopInMemory(){
  const retiring=token;epoch++;requestVersion++;if(expiry!==null){clearTimeout(expiry);expiry=null}if(sessionAbort)sessionAbort.abort();sessionAbort=null;token='';userId='';active=null;writes=0;access=emptyAccess();
- el('loginForm').reset();el('signin').disabled=!config;el('dashboard').hidden=true;el('signout').hidden=true;el('login').hidden=false;el('recordArea').hidden=true;el('controls').hidden=true;el('scope').textContent='';el('campus').replaceChildren();el('department').replaceChildren();el('rosterBody').replaceChildren();el('search').value='';el('rosterDetail').textContent='';el('caption').textContent='Attendance records';el('emptyRoster').textContent='';el('emptyRoster').hidden=true;
+ el('loginForm').reset();el('signin').disabled=!config;el('dashboard').hidden=true;el('signout').hidden=true;el('login').hidden=false;el('recordArea').hidden=true;el('controls').hidden=true;el('management').hidden=true;el('manageAction').replaceChildren();clearManagement();el('scope').textContent='';el('campus').replaceChildren();el('department').replaceChildren();el('rosterBody').replaceChildren();el('search').value='';el('rosterDetail').textContent='';el('caption').textContent='Attendance records';el('emptyRoster').textContent='';el('emptyRoster').hidden=true;
  for(const id of ['present','absent','total','unmarked'])el(id).textContent='0';
  for(const id of ['workspaceStatus','markStatus','signinStatus'])setMessage(id,'');return retiring;
 }
@@ -78,12 +157,12 @@ function showOptions(select,rows,value,name,empty,previous){
 function populateDept(previous=''){
  const campus=el('campus').value;const deps=access.departments.filter(d=>d.campus_id===campus);
  showOptions(el('department'),deps,'department_id','department_name','No departments assigned',previous);
- el('loadRecords').disabled=!deps.length;el('scope').textContent=deps.length?'Showing only departments made available by your institution.':'Your campus account has no department access yet.';
+ el('loadRecords').disabled=!deps.length;syncManagement();el('scope').textContent=deps.length?'Showing only departments made available by your institution.':'Your campus account has no department access yet.';
 }
 function cleanRows(rows,ids,label){return rows.filter(x=>x&&ids.every(id=>typeof x[id]==='string'&&UUID.test(x[id]))&&(!label||typeof x[label]==='string'))}
 async function loadAccess(){
  if(!token)return; const life=epoch;const authorization=token;const signal=sessionAbort.signal;const previousCampus=el('campus').value,previousDepartment=el('department').value;const user='eq.'+userId;
- requestVersion++;active=null;el('recordArea').hidden=true;el('rosterBody').replaceChildren();el('reload').disabled=true;el('controls').hidden=true;
+ requestVersion++;active=null;el('recordArea').hidden=true;el('rosterBody').replaceChildren();el('reload').disabled=true;el('controls').hidden=true;el('management').hidden=true;
  setMessage('workspaceStatus','Loading campus access…');
  try{
   const [campuses,departments,campusMembers,departmentMembers]=await Promise.all([
@@ -102,7 +181,7 @@ async function loadAccess(){
  finally{if(life===epoch)el('reload').disabled=writes>0}
 }
 function clearDaily(){requestVersion++;active=null;el('recordArea').hidden=true;el('rosterBody').replaceChildren();el('search').value='';setMessage('markStatus','');setMessage('workspaceStatus','')}
-function syncActions(){const busy=writes>0;el('reload').disabled=busy;el('campus').disabled=busy||!el('campus').value;el('department').disabled=busy||!el('department').value;el('date').disabled=busy;el('loadRecords').disabled=busy||!el('department').value}
+function syncActions(){const busy=writes>0;el('reload').disabled=busy;el('campus').disabled=busy||!el('campus').value;el('department').disabled=busy||!el('department').value;el('date').disabled=busy;el('loadRecords').disabled=busy||!el('department').value;syncManagementFields()}
 async function readDay({keepSearch=false,afterMessage=''}={}){
  if(!token)return;const signal=sessionAbort.signal,auth=token,life=epoch,version=++requestVersion;
  const campus=el('campus').value,department=el('department').value,date=el('date').value;
@@ -194,10 +273,12 @@ async function initialize(){
 el('loginForm').addEventListener('submit',signin);
 el('signout').addEventListener('click',signout);
 el('reload').addEventListener('click',loadAccess);
-el('campus').addEventListener('change',()=>{clearDaily();populateDept();if(el('department').value)void readDay()});
-el('department').addEventListener('change',()=>{clearDaily();void readDay()});
-el('date').addEventListener('change',()=>{clearDaily();if(validDate(el('date').value))void readDay()});
+el('campus').addEventListener('change',()=>{clearDaily();clearManagement();populateDept();if(el('department').value)void readDay()});
+el('department').addEventListener('change',()=>{clearDaily();clearManagement();syncManagement();if(el('department').value)void readDay()});
+el('date').addEventListener('change',()=>{clearDaily();syncManagementFields();if(validDate(el('date').value)&&el('department').value)void readDay()});
 el('recordForm').addEventListener('submit',event=>{event.preventDefault();void readDay()});
 el('search').addEventListener('input',showRoster);
+el('manageAction').addEventListener('change',()=>{clearManagement();syncManagementFields()});
+el('manageForm').addEventListener('submit',submitManagement);
 window.addEventListener('pagehide',()=>{if(token||sessionAbort)stopInMemory()});
 void initialize();
