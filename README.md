@@ -1,5 +1,8 @@
 # Students Attendance Tracker
 
+[Download the Word project report](./docs/project-report.docx?raw=true)
+
+
 Browser-based college attendance demo with department rosters, roll-number tracking, absence reports, attendance goals, and CSV export.
 
 [Open the GitHub Pages preview](https://technovalabsx.github.io/Students-Attendance-Tracker/)
